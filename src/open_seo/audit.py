@@ -79,13 +79,30 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
         return next((m.get("content", "").strip() for m in p.meta if m.get(field, "").lower() == name), "")
     description = meta("description")
     robots = meta("robots").lower()
-    canonical = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
+    robot_tokens = [t.strip() for t in robots.replace(",", " ").split() if t.strip()]
+    _canonical_raw = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
+    canonical = urllib.parse.urljoin(url, _canonical_raw) if _canonical_raw else ""
     h1s = [h for h in p.headings if h["level"] == "h1"]
     missing_alt = [i.get("src", "") for i in p.images if "alt" not in i]
     anchors = [x.get("href", "") for x in p.links if x.get("_anchor")]
+
+    def _resolved(href):
+        return urllib.parse.urlsplit(urllib.parse.urljoin(url, href))
+
+    def _is_web_link(href):
+        if not href or href.strip().startswith("#"):
+            return False
+        parsed = urllib.parse.urlsplit(href)
+        if parsed.scheme and parsed.scheme not in ("http", "https"):
+            return False
+        resolved = _resolved(href)
+        return resolved.scheme in ("http", "https")
+
     host = urllib.parse.urlsplit(url).hostname or ""
-    internal = sum(1 for href in anchors if href and (not urllib.parse.urlsplit(urllib.parse.urljoin(url, href)).hostname or urllib.parse.urlsplit(urllib.parse.urljoin(url, href)).hostname == host))
-    external = sum(1 for href in anchors if href and urllib.parse.urlsplit(urllib.parse.urljoin(url, href)).hostname not in (None, host))
+    web_links = [href for href in anchors if href and _is_web_link(href)]
+    non_web_links = sum(1 for href in anchors if href and not _is_web_link(href))
+    internal = sum(1 for href in web_links if (not _resolved(href).hostname or _resolved(href).hostname == host))
+    external = sum(1 for href in web_links if _resolved(href).hostname not in (None, host))
     findings = []
     def issue(code, severity, message):
         findings.append({"code": code, "severity": severity, "message": message})
@@ -98,7 +115,7 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     if not p.html_lang: issue("missing_lang", "warning", "HTML lang attribute is missing")
     if not canonical: issue("missing_canonical", "warning", "Canonical URL is missing")
     if missing_alt: issue("missing_alt", "warning", f"{len(missing_alt)} images have no alt attribute")
-    if "noindex" in robots: issue("noindex", "critical", "Robots directive prevents indexing")
+    if "noindex" in robot_tokens: issue("noindex", "critical", "Robots directive prevents indexing")
     if not meta("og:title", "property"): issue("missing_og_title", "notice", "Open Graph title is missing")
     if any(not s["valid"] for s in p.scripts): issue("invalid_jsonld", "warning", "One or more JSON-LD blocks are invalid JSON")
     weights = {"critical": 25, "warning": 10, "notice": 3}
@@ -106,9 +123,10 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     return {"url": url, "score": score, "findings": findings,
             "page": {"title": title, "title_length": len(title), "description": description,
                      "description_length": len(description), "canonical": canonical,
-                     "robots": robots, "lang": p.html_lang, "headings": p.headings,
+                     "robots": robots, "robots_directives": robot_tokens, "lang": p.html_lang, "headings": p.headings,
                      "images": len(p.images), "images_missing_alt": len(missing_alt),
                      "internal_links": internal, "external_links": external,
+                     "non_web_links": non_web_links,
                      "outgoing_links": [urllib.parse.urljoin(url, href) for href in anchors if href],
                      "jsonld_blocks": len(p.scripts), "jsonld_valid": sum(s["valid"] for s in p.scripts)}}
 

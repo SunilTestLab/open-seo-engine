@@ -155,6 +155,7 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
         if fetcher is None and delay:
             time.sleep(delay)
 
+    seen_broken = set()
     broken = []
     for page in pages:
         audit = page["audit"]
@@ -163,7 +164,12 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
         for link in audit["page"]["outgoing_links"]:
             target = normalize_url(link)
             if target in statuses and statuses[target] >= 400:
+                key = (page["url"], target, statuses[target])
+                if key in seen_broken:
+                    continue
+                seen_broken.add(key)
                 broken.append({"source": page["url"], "target": target, "status": statuses[target]})
+    broken.sort(key=lambda x: (x["source"], x["target"], x["status"]))
     duplicates = {}
     for field in ("title", "description"):
         groups = collections.defaultdict(list)

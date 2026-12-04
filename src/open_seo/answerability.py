@@ -34,7 +34,9 @@ class ContentParser(HTMLParser):
         elif tag == "meta":
             self.meta.append(attrs)
         elif tag == "a":
-            self.links.append(attrs.get("href", ""))
+            href = attrs.get("href")
+            if href and str(href).strip():
+                self.links.append(str(href).strip())
 
     def handle_endtag(self, tag):
         if tag in ("style", "noscript", "svg"):
@@ -118,7 +120,7 @@ def answerability_challenge(html: str, url: str = "https://example.org/") -> dic
                 (_evidence_from_text(visible, r"\b(we (offer|provide|sell)|our (services|products)|services include)\b"), "visible text")],
                "Clearly describe your services or products in accessible visible text."),
         answer("contact", "How can a customer contact it?",
-               [(link, "contact link") for link in p.links if link.lower().startswith(("mailto:", "tel:"))] +
+               [(link, "contact link") for link in p.links if link and link.lower().startswith(("mailto:", "tel:"))] +
                [(value, "JSON-LD email/telephone") for field in ("email", "telephone") for value in _schema_values(p.schema, field)],
                "Add a usable email address or telephone contact link."),
         answer("location", "Where does it operate?",

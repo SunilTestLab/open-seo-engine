@@ -42,8 +42,8 @@ class PageParser(HTMLParser):
         elif tag == "img":
             self.images.append(a)
         elif tag == "a":
-            self.links.append({"href": a.get("href", ""), "_anchor": True})
-        elif tag == "script" and a.get("type", "").lower() == "application/ld+json":
+            self.links.append({"href": a.get("href") or "", "_anchor": True})
+        elif tag == "script" and (a.get("type") or "").lower() == "application/ld+json":
             self.in_jsonld = True
             self.jsonld_parts = []
 
@@ -76,13 +76,13 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     p.feed(html)
     title = " ".join(" ".join(p.title_parts).split())
     def meta(name, field="name"):
-        return next((m.get("content", "").strip() for m in p.meta if m.get(field, "").lower() == name), "")
+        return next(((m.get("content") or "").strip() for m in p.meta if (m.get(field) or "").lower() == name), "")
     description = meta("description")
     robots = meta("robots").lower()
-    canonical = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
+    canonical = next(((x.get("href") or "") for x in p.links if "canonical" in (x.get("rel") or "").lower().split()), "")
     h1s = [h for h in p.headings if h["level"] == "h1"]
-    missing_alt = [i.get("src", "") for i in p.images if "alt" not in i]
-    anchors = [x.get("href", "") for x in p.links if x.get("_anchor")]
+    missing_alt = [(i.get("src") or "") for i in p.images if "alt" not in i]
+    anchors = [(x.get("href") or "") for x in p.links if x.get("_anchor")]
     host = urllib.parse.urlsplit(url).hostname or ""
     internal = sum(1 for href in anchors if href and (not urllib.parse.urlsplit(urllib.parse.urljoin(url, href)).hostname or urllib.parse.urlsplit(urllib.parse.urljoin(url, href)).hostname == host))
     external = sum(1 for href in anchors if href and urllib.parse.urlsplit(urllib.parse.urljoin(url, href)).hostname not in (None, host))

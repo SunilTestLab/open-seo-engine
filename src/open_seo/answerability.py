@@ -81,6 +81,37 @@ def _schema_values(node, key: str) -> list[str]:
     return values
 
 
+_ORG_TYPES = {"organization", "localbusiness", "corporation", "nonprofitorganization",
+              "educationalorganization", "governmentorganization", "medicalorganization",
+              "ngo", "performinggroup", "sportsorganization", "airline", "consortium"}
+
+
+def _organization_name(node) -> str | None:
+    found = []
+
+    def walk(n):
+        if isinstance(n, list):
+            for entry in n:
+                walk(entry)
+        elif isinstance(n, dict):
+            types = n.get("@type")
+            if isinstance(types, str):
+                types = [types]
+            elif not isinstance(types, list):
+                types = []
+            name = n.get("name")
+            if name and any(str(t).lower() in _ORG_TYPES or str(t).lower().endswith("organization") for t in types):
+                text = str(name).strip()
+                if text:
+                    found.append(text)
+            for value in n.values():
+                if isinstance(value, (list, dict)):
+                    walk(value)
+
+    walk(node)
+    return found[0] if found else None
+
+
 def _evidence_from_text(chunks: list[str], pattern: str) -> str | None:
     compiled = re.compile(pattern, re.IGNORECASE)
     for part in chunks:
@@ -102,6 +133,7 @@ def answerability_challenge(html: str, url: str = "https://example.org/") -> dic
     p = ContentParser()
     p.feed(html)
     schema_names = _schema_values(p.schema, "name")
+    org_name = _organization_name(p.schema)
     schema_descriptions = _schema_values(p.schema, "description")
     meta_description = next((m.get("content", "") for m in p.meta if m.get("name", "").lower() == "description"), "")
     title = " ".join(p.title)
@@ -116,10 +148,10 @@ def answerability_challenge(html: str, url: str = "https://example.org/") -> dic
                 "recommendation": recommendation if not entry else None}
 
     host = urlsplit(url).hostname or "website"
-    business = schema_names[0] if schema_names else (title or host)
+    business = org_name or (schema_names[0] if schema_names else (title or host))
     questions = [
         answer("identity", "Who is this business or website?",
-               [(schema_names[0] if schema_names else "", "JSON-LD name"), (title, "HTML title")],
+               [(org_name or (schema_names[0] if schema_names else ""), "JSON-LD name"), (title, "HTML title")],
                "State your organization or brand name clearly on the page."),
         answer("offer", "What does it offer?",
                [(schema_descriptions[0] if schema_descriptions else "", "JSON-LD description"),

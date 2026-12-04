@@ -34,7 +34,9 @@ class ContentParser(HTMLParser):
         elif tag == "meta":
             self.meta.append(attrs)
         elif tag == "a":
-            self.links.append(attrs.get("href", ""))
+            href = attrs.get("href")
+            if href and str(href).strip():
+                self.links.append(str(href).strip())
 
     def handle_endtag(self, tag):
         if tag in ("style", "noscript", "svg"):
@@ -68,8 +70,12 @@ def _schema_values(node, key: str) -> list[str]:
     elif isinstance(node, dict):
         for k, value in node.items():
             if k == key:
-                if isinstance(value, (str, int, float)):
-                    values.append(str(value))
+                if isinstance(value, bool):
+                    pass
+                elif isinstance(value, (str, int, float)):
+                    text = str(value)
+                    if text.strip():
+                        values.append(text)
             if isinstance(value, (list, dict)):
                 values.extend(_schema_values(value, key))
     return values
@@ -77,7 +83,14 @@ def _schema_values(node, key: str) -> list[str]:
 
 def _evidence_from_text(chunks: list[str], pattern: str) -> str | None:
     compiled = re.compile(pattern, re.IGNORECASE)
-    return next((part[:180] for part in chunks if compiled.search(part)), None)
+    for part in chunks:
+        match = compiled.search(part)
+        if match:
+            start = max(0, match.start() - 40)
+            end = min(len(part), match.end() + 40)
+            snippet = part[start:end].strip()
+            return snippet[:180] if len(snippet) > 180 else snippet
+    return None
 
 
 def answerability_challenge(html: str, url: str = "https://example.org/") -> dict:
@@ -92,7 +105,7 @@ def answerability_challenge(html: str, url: str = "https://example.org/") -> dic
     schema_descriptions = _schema_values(p.schema, "description")
     meta_description = next((m.get("content", "") for m in p.meta if m.get("name", "").lower() == "description"), "")
     title = " ".join(p.title)
-    visible = p.text
+    visible = p.text + ([" ".join(p.text)] if p.text else [])
 
     def answer(identifier, question, candidates, recommendation):
         # Each candidate is (evidence, source) where source is a real HTML field.
@@ -114,7 +127,7 @@ def answerability_challenge(html: str, url: str = "https://example.org/") -> dic
                 (_evidence_from_text(visible, r"\b(we (offer|provide|sell)|our (services|products)|services include)\b"), "visible text")],
                "Clearly describe your services or products in accessible visible text."),
         answer("contact", "How can a customer contact it?",
-               [(link, "contact link") for link in p.links if link.lower().startswith(("mailto:", "tel:"))] +
+               [(link, "contact link") for link in p.links if link and link.lower().startswith(("mailto:", "tel:"))] +
                [(value, "JSON-LD email/telephone") for field in ("email", "telephone") for value in _schema_values(p.schema, field)],
                "Add a usable email address or telephone contact link."),
         answer("location", "Where does it operate?",

@@ -1,5 +1,6 @@
 """Command line interface."""
 import argparse
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
 import json
 import os
 import re
@@ -14,8 +15,19 @@ from .crawl import http_fetch
 from .brand_crisis import KEY_NAMES, run_brand_crisis
 
 
+
+def _installed_version() -> str:
+    for name in ("open-seo-engine", "open_seo", "open-seo"):
+        try:
+            return _pkg_version(name)
+        except PackageNotFoundError:
+            continue
+    return "0.5.0"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Audit a public HTTPS URL or local HTML file")
+    parser.add_argument("--version", action="version", version=_installed_version())
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--url", help="Public HTTPS URL")
     source.add_argument("--file", type=Path, help="Local HTML document")
@@ -29,6 +41,12 @@ def main(argv=None):
     parser.add_argument("--answerability", action="store_true", help="Run AI Answerability Challenge against page evidence")
     parser.add_argument("--brand-crisis", metavar="PROVIDER:MODEL,...", help="OPT-IN paid API calls to 2–5 models, e.g. openai:model,gemini:model")
     args = parser.parse_args(argv)
+    if args.glowup and args.crawl:
+        parser.error("--glowup requires --url or --file, not --crawl")
+    if args.glowup and args.format != "json":
+        parser.error("--glowup requires --format json")
+    if args.output and args.format == "csv" and not args.crawl:
+        parser.error("CSV export requires --crawl")
     try:
         if args.brand_crisis:
             if args.crawl or args.answerability or args.glowup:

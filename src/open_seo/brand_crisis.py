@@ -116,6 +116,8 @@ def compare_claims(evidence: dict, responses: list[dict]) -> dict:
         for provider, model, claim in claimed:
             if not claim:
                 verdict = "omitted"
+            elif not _norm(claim):
+                verdict = "unverifiable"
             elif any(_norm(claim) in _norm(s["value"]) or _norm(s["value"]) in _norm(claim)
                      for s in official if _norm(s["value"])):
                 verdict = "supported_by_metadata"

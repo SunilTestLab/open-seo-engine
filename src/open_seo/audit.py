@@ -79,7 +79,8 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
         return next((m.get("content", "").strip() for m in p.meta if m.get(field, "").lower() == name), "")
     description = meta("description")
     robots = meta("robots").lower()
-    canonical = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
+    _canonical_raw = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
+    canonical = urllib.parse.urljoin(url, _canonical_raw) if _canonical_raw else ""
     h1s = [h for h in p.headings if h["level"] == "h1"]
     missing_alt = [i.get("src", "") for i in p.images if "alt" not in i]
     anchors = [x.get("href", "") for x in p.links if x.get("_anchor")]

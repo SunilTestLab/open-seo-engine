@@ -1,4 +1,4 @@
-"""Opt-in multi-model brand identity comparison against first-party evidence."""
+﻿"""Opt-in multi-model brand identity comparison against first-party evidence."""
 from __future__ import annotations
 
 import json
@@ -109,17 +109,20 @@ def compare_claims(evidence: dict, responses: list[dict]) -> dict:
     visible = _norm(evidence["visible_excerpt"])
     for field in FIELDS:
         claimed = [(r["provider"], r["model"], r["claims"].get(field)) for r in responses]
-        present = [(p, m, v) for p, m, v in claimed if v]
+        present = [(p, m, v) for p, m, v in claimed if v and _norm(v)]
         variants = sorted({_norm(v) for _, _, v in present})
         official = evidence["values"][field]
         checks = []
         for provider, model, claim in claimed:
+            norm_claim = _norm(claim) if claim else ""
             if not claim:
                 verdict = "omitted"
-            elif any(_norm(claim) in _norm(s["value"]) or _norm(s["value"]) in _norm(claim)
+            elif not norm_claim:
+                verdict = "not_verified_on_sampled_page"
+            elif any(norm_claim in _norm(s["value"]) or _norm(s["value"]) in norm_claim
                      for s in official if _norm(s["value"])):
                 verdict = "supported_by_metadata"
-            elif _norm(claim) in visible:
+            elif visible and norm_claim in visible:
                 verdict = "supported_by_visible_text"
             elif official and field in {"name", "location", "pricing", "contact"}:
                 verdict = "potential_conflict_review_needed"

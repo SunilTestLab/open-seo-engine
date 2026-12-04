@@ -68,8 +68,12 @@ def _schema_values(node, key: str) -> list[str]:
     elif isinstance(node, dict):
         for k, value in node.items():
             if k == key:
-                if isinstance(value, (str, int, float)):
-                    values.append(str(value))
+                if isinstance(value, bool):
+                    pass
+                elif isinstance(value, (str, int, float)):
+                    text = str(value)
+                    if text.strip():
+                        values.append(text)
             if isinstance(value, (list, dict)):
                 values.extend(_schema_values(value, key))
     return values

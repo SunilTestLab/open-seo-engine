@@ -30,6 +30,8 @@ def main(argv=None):
     parser.add_argument("--brand-crisis", metavar="PROVIDER:MODEL,...", help="OPT-IN paid API calls to 2–5 models, e.g. openai:model,gemini:model")
     args = parser.parse_args(argv)
     try:
+        if args.format == "csv" and not args.crawl:
+            parser.error("CSV export requires --crawl")
         if args.brand_crisis:
             if args.crawl or args.answerability or args.glowup:
                 parser.error("--brand-crisis cannot be combined with --crawl, --answerability, or --glowup")

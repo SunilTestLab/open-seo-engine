@@ -83,7 +83,14 @@ def _schema_values(node, key: str) -> list[str]:
 
 def _evidence_from_text(chunks: list[str], pattern: str) -> str | None:
     compiled = re.compile(pattern, re.IGNORECASE)
-    return next((part[:180] for part in chunks if compiled.search(part)), None)
+    for part in chunks:
+        match = compiled.search(part)
+        if match:
+            start = max(0, match.start() - 40)
+            end = min(len(part), match.end() + 40)
+            snippet = part[start:end].strip()
+            return snippet[:180] if len(snippet) > 180 else snippet
+    return None
 
 
 def answerability_challenge(html: str, url: str = "https://example.org/") -> dict:
@@ -98,7 +105,7 @@ def answerability_challenge(html: str, url: str = "https://example.org/") -> dic
     schema_descriptions = _schema_values(p.schema, "description")
     meta_description = next((m.get("content", "") for m in p.meta if m.get("name", "").lower() == "description"), "")
     title = " ".join(p.title)
-    visible = p.text
+    visible = p.text + ([" ".join(p.text)] if p.text else [])
 
     def answer(identifier, question, candidates, recommendation):
         # Each candidate is (evidence, source) where source is a real HTML field.

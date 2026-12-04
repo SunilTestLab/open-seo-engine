@@ -1,6 +1,10 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+import open_seo.cli
 from open_seo import audit_html
 from open_seo.audit import _public_https_target
 
@@ -15,6 +19,20 @@ GOOD = '''<!doctype html><html lang="en"><head>
 
 
 class AuditTests(unittest.TestCase):
+    def test_cli_rejects_csv_without_crawl_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "report.csv"
+            with self.assertRaises(SystemExit):
+                open_seo.cli.main(["--file", "tests/fixtures/basic.html", "--output", str(report), "--format", "csv"])
+            self.assertFalse(report.exists())
+
+    def test_cli_rejects_glowup_with_crawl_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "glowup"
+            with self.assertRaises(SystemExit):
+                open_seo.cli.main(["--crawl", "https://example.org", "--glowup", str(out)])
+            self.assertFalse(out.exists())
+
     def test_clean_page(self):
         report = audit_html(GOOD)
         self.assertEqual(report["score"], 100)

@@ -30,6 +30,8 @@ def main(argv=None):
     parser.add_argument("--brand-crisis", metavar="PROVIDER:MODEL,...", help="OPT-IN paid API calls to 2–5 models, e.g. openai:model,gemini:model")
     args = parser.parse_args(argv)
     try:
+        if args.format == "csv" and not args.crawl:
+            parser.error("CSV export requires --crawl")
         if args.brand_crisis:
             if args.crawl or args.answerability or args.glowup:
                 parser.error("--brand-crisis cannot be combined with --crawl, --answerability, or --glowup")
@@ -60,6 +62,8 @@ def main(argv=None):
                 parser.error("--answerability supports --url or --file, not --crawl")
             if args.answerability and args.glowup:
                 parser.error("Run --answerability and --glowup separately")
+            if args.glowup and args.crawl:
+                parser.error("--glowup requires --url or --file, not --crawl")
             if args.answerability:
                 if args.url:
                     status, media, body = http_fetch(args.url)
@@ -73,8 +77,6 @@ def main(argv=None):
             else:
                 result = audit_url(args.url) if args.url else audit_html(args.file.read_text(encoding="utf-8"), args.base_url)
             if args.glowup:
-                if args.crawl:
-                    parser.error("--glowup requires --url or --file, not --crawl")
                 export_glowup(result, args.glowup)
     except (OSError, ValueError, UnicodeError) as exc:
         parser.exit(2, f"Audit failed: {exc}\n")

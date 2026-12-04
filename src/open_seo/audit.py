@@ -78,6 +78,7 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     def meta(name, field="name"):
         return next((m.get("content", "").strip() for m in p.meta if m.get(field, "").lower() == name), "")
     description = meta("description")
+    _description_metas = [m for m in p.meta if (m.get("name") or "").lower() == "description"]
     robots = meta("robots").lower()
     canonical = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
     h1s = [h for h in p.headings if h["level"] == "h1"]
@@ -93,6 +94,7 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     elif not 30 <= len(title) <= 60: issue("title_length", "warning", "Title is outside the suggested 30–60 characters")
     if not description: issue("missing_description", "warning", "Meta description is missing")
     elif not 70 <= len(description) <= 160: issue("description_length", "notice", "Description is outside the suggested 70–160 characters")
+    if len(_description_metas) > 1: issue("duplicate_description", "warning", "Multiple meta description tags found")
     if not h1s: issue("missing_h1", "warning", "Page has no H1")
     elif len(h1s) > 1: issue("multiple_h1", "notice", "Page has multiple H1 headings")
     if not p.html_lang: issue("missing_lang", "warning", "HTML lang attribute is missing")

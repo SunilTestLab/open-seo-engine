@@ -2,6 +2,12 @@
 
 An independent, reusable technical SEO auditing and bounded site-crawling library written in Python. MIT licensed; no paid SEO data providers, tracking keys, or third-party Python runtime dependencies.
 
+## New contributors welcome
+
+Open SEO Engine is an MIT-licensed Python project for developers and technical SEO practitioners. Start with a [good first issue](https://github.com/SunilTestLab/open-seo-engine/labels/good%20first%20issue), browse [help wanted](https://github.com/SunilTestLab/open-seo-engine/labels/help%20wanted), and follow the [local setup and pull request guide](CONTRIBUTING.md). Bug reports with reproducible local fixtures and tested improvements are especially welcome.
+
+[Public roadmap](ROADMAP.md) · [Community conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md)
+
 ## Capabilities (v0.5)
 
 - Inspect page titles and descriptions, H1 headings, canonical URLs and index directives.
@@ -76,7 +82,7 @@ The URL downloader rejects non-HTTPS endpoints, local/private IP addresses, redi
 1. Add persistent crawl checkpoints, URL canonicalization, richer duplicate-content checks and link graph analysis.
 2. Provide plugin-based analyzers, accessibility metrics and HTML exporter.
 3. Improve SSRF defenses with DNS-pinned transport and configurable crawl budgets.
-4. Add CI, contributor guide, issue templates, and release automation.
+4. Improve CI and release automation; see the [detailed roadmap](ROADMAP.md) and [open contribution tasks](https://github.com/SunilTestLab/open-seo-engine/issues).
 
 ## Contributing
 

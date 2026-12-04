@@ -17,14 +17,38 @@ from .audit import _NoRedirect, _public_https_target, audit_html
 USER_AGENT = "OpenSEOEngine"
 
 
+def _default_port(scheme: str) -> int | None:
+    return 443 if scheme == "https" else (80 if scheme == "http" else None)
+
+
 def normalize_url(url: str) -> str:
     parts = urllib.parse.urlsplit(url)
-    return urllib.parse.urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", parts.query, ""))
+    scheme = (parts.scheme or "").lower()
+    netloc = parts.netloc.lower()
+    # strip default ports
+    host = parts.hostname or ""
+    port = parts.port
+    if port is not None and port == _default_port(scheme):
+        # remove :port from netloc
+        if host:
+            # preserve userinfo
+            userinfo = ""
+            if "@" in netloc:
+                userinfo = netloc.rsplit("@", 1)[0] + "@"
+            netloc = userinfo + host
+    path = parts.path or "/"
+    return urllib.parse.urlunsplit((scheme, netloc, path, parts.query, ""))
 
 
 def same_origin(a: str, b: str) -> bool:
     x, y = urllib.parse.urlsplit(a), urllib.parse.urlsplit(b)
-    return (x.scheme, x.hostname, x.port) == (y.scheme, y.hostname, y.port)
+    def norm(p):
+        scheme = (p.scheme or "").lower()
+        port = p.port
+        if port == _default_port(scheme):
+            port = None
+        return (scheme, (p.hostname or "").lower(), port)
+    return norm(x) == norm(y)
 
 
 def http_fetch(url: str, max_bytes: int = 2_000_000, timeout: int = 10) -> tuple[int, str, str]:
@@ -155,6 +179,7 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
         if fetcher is None and delay:
             time.sleep(delay)
 
+    seen_broken = set()
     broken = []
     for page in pages:
         audit = page["audit"]
@@ -163,7 +188,12 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
         for link in audit["page"]["outgoing_links"]:
             target = normalize_url(link)
             if target in statuses and statuses[target] >= 400:
+                key = (page["url"], target, statuses[target])
+                if key in seen_broken:
+                    continue
+                seen_broken.add(key)
                 broken.append({"source": page["url"], "target": target, "status": statuses[target]})
+    broken.sort(key=lambda x: (x["source"], x["target"], x["status"]))
     duplicates = {}
     for field in ("title", "description"):
         groups = collections.defaultdict(list)

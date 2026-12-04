@@ -9,6 +9,8 @@ GOOD = '''<!doctype html><html lang="en"><head>
 <title>Practical SEO Tools for Modern Websites and Teams</title>
 <meta name="description" content="Audit technical SEO elements, inspect structured data, analyze links, and identify opportunities to improve search visibility using open tools.">
 <meta property="og:title" content="Practical SEO Tools">
+<meta property="og:description" content="Audit tools">
+<meta property="og:image" content="https://example.org/img.png">
 <link rel="canonical" href="https://example.org/"><script type="application/ld+json">{"@type":"WebPage"}</script>
 </head><body><h1>SEO Tools</h1><img src="a.png" alt="Chart"><a href="/docs">Docs</a>
 <a href="https://other.example/">Elsewhere</a></body></html>'''

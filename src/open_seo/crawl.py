@@ -4,6 +4,7 @@ from __future__ import annotations
 import collections
 import csv
 import json
+import math
 import time
 import urllib.parse
 import urllib.request
@@ -17,14 +18,38 @@ from .audit import _NoRedirect, _public_https_target, audit_html
 USER_AGENT = "OpenSEOEngine"
 
 
+def _default_port(scheme: str) -> int | None:
+    return 443 if scheme == "https" else (80 if scheme == "http" else None)
+
+
 def normalize_url(url: str) -> str:
     parts = urllib.parse.urlsplit(url)
-    return urllib.parse.urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", parts.query, ""))
+    scheme = (parts.scheme or "").lower()
+    netloc = parts.netloc.lower()
+    # strip default ports
+    host = parts.hostname or ""
+    port = parts.port
+    if port is not None and port == _default_port(scheme):
+        # remove :port from netloc
+        if host:
+            # preserve userinfo
+            userinfo = ""
+            if "@" in netloc:
+                userinfo = netloc.rsplit("@", 1)[0] + "@"
+            netloc = userinfo + host
+    path = parts.path or "/"
+    return urllib.parse.urlunsplit((scheme, netloc, path, parts.query, ""))
 
 
 def same_origin(a: str, b: str) -> bool:
     x, y = urllib.parse.urlsplit(a), urllib.parse.urlsplit(b)
-    return (x.scheme, x.hostname, x.port) == (y.scheme, y.hostname, y.port)
+    def norm(p):
+        scheme = (p.scheme or "").lower()
+        port = p.port
+        if port == _default_port(scheme):
+            port = None
+        return (scheme, (p.hostname or "").lower(), port)
+    return norm(x) == norm(y)
 
 
 def http_fetch(url: str, max_bytes: int = 2_000_000, timeout: int = 10) -> tuple[int, str, str]:
@@ -72,8 +97,10 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
     Defaults honor robots.txt, bound page count and sitemap discovery. No
     redirects or cross-origin crawling. Sitemaps don't override robots rules.
     """
-    if not 1 <= max_pages <= 1000 or delay < 0:
-        raise ValueError("max_pages must be 1–1000 and delay nonnegative")
+    if isinstance(max_pages, bool) or not isinstance(max_pages, (int, float)):
+        raise ValueError("max_pages must be a number")
+    if not math.isfinite(max_pages) or int(max_pages) != max_pages or not 1 <= max_pages <= 1000 or delay < 0 or not math.isfinite(delay):
+        raise ValueError("max_pages must be 1–1000 and delay nonnegative and finite")
     if urllib.parse.urlsplit(start_url).scheme != "https":
         raise ValueError("Crawler requires HTTPS")
     start_url = normalize_url(start_url)
@@ -155,6 +182,7 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
         if fetcher is None and delay:
             time.sleep(delay)
 
+    seen_broken = set()
     broken = []
     for page in pages:
         audit = page["audit"]
@@ -163,7 +191,12 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
         for link in audit["page"]["outgoing_links"]:
             target = normalize_url(link)
             if target in statuses and statuses[target] >= 400:
+                key = (page["url"], target, statuses[target])
+                if key in seen_broken:
+                    continue
+                seen_broken.add(key)
                 broken.append({"source": page["url"], "target": target, "status": statuses[target]})
+    broken.sort(key=lambda x: (x["source"], x["target"], x["status"]))
     duplicates = {}
     for field in ("title", "description"):
         groups = collections.defaultdict(list)
@@ -179,6 +212,16 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
             "stopped": "page_limit" if queue and len(pages) == max_pages else "complete"}
 
 
+_CSV_DANGEROUS_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value):
+    text = "" if value is None else str(value)
+    if text and text[0] in _CSV_DANGEROUS_PREFIXES:
+        return "'" + text
+    return text
+
+
 def export_report(report: dict, path: str | Path, format: str = "json") -> None:
     path = Path(path)
     if format == "json":
@@ -189,10 +232,10 @@ def export_report(report: dict, path: str | Path, format: str = "json") -> None:
             writer.writeheader()
             for page in report["pages"]:
                 audit = page["audit"]
-                writer.writerow({"url": page["url"], "status": page["status"],
-                                 "score": audit["score"] if audit else "",
-                                 "title": audit["page"]["title"] if audit else "",
-                                 "description": audit["page"]["description"] if audit else "",
-                                 "issues": "; ".join(x["code"] for x in audit["findings"]) if audit else ""})
+                writer.writerow({"url": _csv_safe(page["url"]), "status": _csv_safe(page["status"]),
+                                 "score": _csv_safe(audit["score"] if audit else ""),
+                                 "title": _csv_safe(audit["page"]["title"] if audit else ""),
+                                 "description": _csv_safe(audit["page"]["description"] if audit else ""),
+                                 "issues": _csv_safe("; ".join(x["code"] for x in audit["findings"]) if audit else "")})
     else:
         raise ValueError("format must be json or csv")

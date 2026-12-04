@@ -41,6 +41,12 @@ def main(argv=None):
     parser.add_argument("--answerability", action="store_true", help="Run AI Answerability Challenge against page evidence")
     parser.add_argument("--brand-crisis", metavar="PROVIDER:MODEL,...", help="OPT-IN paid API calls to 2–5 models, e.g. openai:model,gemini:model")
     args = parser.parse_args(argv)
+    if args.glowup and args.crawl:
+        parser.error("--glowup requires --url or --file, not --crawl")
+    if args.glowup and args.format != "json":
+        parser.error("--glowup requires --format json")
+    if args.output and args.format == "csv" and not args.crawl:
+        parser.error("CSV export requires --crawl")
     try:
         if args.brand_crisis:
             if args.crawl or args.answerability or args.glowup:

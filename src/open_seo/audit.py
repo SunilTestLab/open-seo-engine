@@ -117,6 +117,8 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     if missing_alt: issue("missing_alt", "warning", f"{len(missing_alt)} images have no alt attribute")
     if "noindex" in robot_tokens: issue("noindex", "critical", "Robots directive prevents indexing")
     if not meta("og:title", "property"): issue("missing_og_title", "notice", "Open Graph title is missing")
+    if not meta("og:description", "property"): issue("missing_og_description", "notice", "Open Graph description is missing")
+    if not meta("og:image", "property"): issue("missing_og_image", "notice", "Open Graph image is missing")
     if any(not s["valid"] for s in p.scripts): issue("invalid_jsonld", "warning", "One or more JSON-LD blocks are invalid JSON")
     weights = {"critical": 25, "warning": 10, "notice": 3}
     score = max(0, 100 - sum(weights[x["severity"]] for x in findings))

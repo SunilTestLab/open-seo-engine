@@ -72,8 +72,10 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
     Defaults honor robots.txt, bound page count and sitemap discovery. No
     redirects or cross-origin crawling. Sitemaps don't override robots rules.
     """
-    if not 1 <= max_pages <= 1000 or delay < 0:
-        raise ValueError("max_pages must be 1–1000 and delay nonnegative")
+    if not isinstance(max_pages, int) or isinstance(max_pages, bool) or not 1 <= max_pages <= 1000:
+        raise ValueError("max_pages must be an integer from 1 to 1000")
+    if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not (0 <= float(delay) and float(delay) < float("inf")):
+        raise ValueError("delay must be a finite nonnegative number")
     if urllib.parse.urlsplit(start_url).scheme != "https":
         raise ValueError("Crawler requires HTTPS")
     start_url = normalize_url(start_url)

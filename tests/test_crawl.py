@@ -19,6 +19,32 @@ class CrawlTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sitemap_urls('<!DOCTYPE a [<!ENTITY x "no">]><urlset/>')
 
+    def test_reject_invalid_crawl_bounds_before_fetch(self):
+        calls = []
+
+        def fetch(_url):
+            calls.append(_url)
+            return 200, "text/plain", ""
+
+        for max_pages, delay in [(0, 0.5), (1001, 0.5), (1.5, 0.5), (True, 0.5), (1, -0.1), (1, float("nan")), (1, float("inf"))]:
+            with self.subTest(max_pages=max_pages, delay=delay):
+                with self.assertRaises(ValueError):
+                    crawl_site("https://example.org", max_pages=max_pages, delay=delay, fetcher=fetch)
+        self.assertEqual(calls, [])
+
+    def test_reject_invalid_crawl_bounds_before_fetch(self):
+        calls = []
+
+        def fetch(_url):
+            calls.append(_url)
+            return 200, "text/plain", ""
+
+        for max_pages, delay in [(0, 0.5), (1001, 0.5), (1.5, 0.5), (True, 0.5), (1, -0.1), (1, float("nan")), (1, float("inf"))]:
+            with self.subTest(max_pages=max_pages, delay=delay):
+                with self.assertRaises(ValueError):
+                    crawl_site("https://example.org", max_pages=max_pages, delay=delay, fetcher=fetch)
+        self.assertEqual(calls, [])
+
     def test_robots_disallow_broken_links_and_duplicates(self):
         root = "https://site.test"
         pages = {

@@ -32,13 +32,19 @@ def glowup_story(audit: dict) -> dict:
     if "findings" not in audit or "page" not in audit:
         raise ValueError("Expected single-page audit result from audit_html/audit_url")
     host = urlsplit(audit.get("url", "")).hostname or "website"
-    issues = [f for f in audit["findings"] if f.get("code") in SUGGESTIONS]
+    issues = [f for f in audit["findings"]]
     priority = {"critical": 0, "warning": 1, "notice": 2}
-    issues.sort(key=lambda f: (priority.get(f.get("severity"), 3), f["code"]))
+    issues.sort(key=lambda f: (priority.get(f.get("severity"), 3), str(f.get("code"))))
     selected = issues[:3]
-    problems = [{"code": f["code"], "severity": f["severity"],
-                 "hook": SUGGESTIONS[f["code"]][0], "fix": SUGGESTIONS[f["code"]][1]}
-                for f in selected]
+    problems = []
+    for f in selected:
+        code = f.get("code")
+        if code in SUGGESTIONS:
+            hook, fix = SUGGESTIONS[code]
+        else:
+            hook = "An audit finding needs manual review"
+            fix = "Review and address this finding"
+        problems.append({"code": code, "severity": f.get("severity"), "hook": hook, "fix": fix})
     score = min(100, max(0, int(audit["score"])))
     primary = problems[0] if problems else None
     if primary:

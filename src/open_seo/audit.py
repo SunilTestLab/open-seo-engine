@@ -14,6 +14,8 @@ class PageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.title_parts = []
+        self.titles = []
+        self._title_buf = []
         self.in_title = False
         self.headings = []
         self.heading_level = None
@@ -32,6 +34,7 @@ class PageParser(HTMLParser):
             self.html_lang = a.get("lang", "") or ""
         elif tag == "title":
             self.in_title = True
+            self._title_buf = []
         elif tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
             self.heading_level = tag
             self.heading_parts = []
@@ -50,6 +53,7 @@ class PageParser(HTMLParser):
     def handle_data(self, data):
         if self.in_title:
             self.title_parts.append(data)
+            self._title_buf.append(data)
         if self.heading_level:
             self.heading_parts.append(data)
         if self.in_jsonld:
@@ -57,6 +61,7 @@ class PageParser(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == "title":
+            self.titles.append(" ".join(" ".join(self._title_buf).split()))
             self.in_title = False
         if tag == self.heading_level:
             self.headings.append({"level": tag, "text": " ".join(" ".join(self.heading_parts).split())})
@@ -91,6 +96,7 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
         findings.append({"code": code, "severity": severity, "message": message})
     if not title: issue("missing_title", "critical", "Page has no title element")
     elif not 30 <= len(title) <= 60: issue("title_length", "warning", "Title is outside the suggested 30–60 characters")
+    if len(p.titles) > 1: issue("duplicate_title", "warning", "Multiple title elements found")
     if not description: issue("missing_description", "warning", "Meta description is missing")
     elif not 70 <= len(description) <= 160: issue("description_length", "notice", "Description is outside the suggested 70–160 characters")
     if not h1s: issue("missing_h1", "warning", "Page has no H1")

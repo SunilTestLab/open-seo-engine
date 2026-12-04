@@ -79,6 +79,7 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
         return next((m.get("content", "").strip() for m in p.meta if m.get(field, "").lower() == name), "")
     description = meta("description")
     robots = meta("robots").lower()
+    robot_tokens = [t.strip() for t in robots.replace(",", " ").split() if t.strip()]
     _canonical_raw = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
     canonical = urllib.parse.urljoin(url, _canonical_raw) if _canonical_raw else ""
     h1s = [h for h in p.headings if h["level"] == "h1"]
@@ -114,7 +115,7 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     if not p.html_lang: issue("missing_lang", "warning", "HTML lang attribute is missing")
     if not canonical: issue("missing_canonical", "warning", "Canonical URL is missing")
     if missing_alt: issue("missing_alt", "warning", f"{len(missing_alt)} images have no alt attribute")
-    if "noindex" in robots: issue("noindex", "critical", "Robots directive prevents indexing")
+    if "noindex" in robot_tokens: issue("noindex", "critical", "Robots directive prevents indexing")
     if not meta("og:title", "property"): issue("missing_og_title", "notice", "Open Graph title is missing")
     if any(not s["valid"] for s in p.scripts): issue("invalid_jsonld", "warning", "One or more JSON-LD blocks are invalid JSON")
     weights = {"critical": 25, "warning": 10, "notice": 3}
@@ -122,7 +123,7 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     return {"url": url, "score": score, "findings": findings,
             "page": {"title": title, "title_length": len(title), "description": description,
                      "description_length": len(description), "canonical": canonical,
-                     "robots": robots, "lang": p.html_lang, "headings": p.headings,
+                     "robots": robots, "robots_directives": robot_tokens, "lang": p.html_lang, "headings": p.headings,
                      "images": len(p.images), "images_missing_alt": len(missing_alt),
                      "internal_links": internal, "external_links": external,
                      "non_web_links": non_web_links,

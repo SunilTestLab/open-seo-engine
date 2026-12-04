@@ -32,13 +32,19 @@ def glowup_story(audit: dict) -> dict:
     if "findings" not in audit or "page" not in audit:
         raise ValueError("Expected single-page audit result from audit_html/audit_url")
     host = urlsplit(audit.get("url", "")).hostname or "website"
-    issues = [f for f in audit["findings"] if f.get("code") in SUGGESTIONS]
+    issues = [f for f in audit["findings"]]
     priority = {"critical": 0, "warning": 1, "notice": 2}
-    issues.sort(key=lambda f: (priority.get(f.get("severity"), 3), f["code"]))
+    issues.sort(key=lambda f: (priority.get(f.get("severity"), 3), str(f.get("code"))))
     selected = issues[:3]
-    problems = [{"code": f["code"], "severity": f["severity"],
-                 "hook": SUGGESTIONS[f["code"]][0], "fix": SUGGESTIONS[f["code"]][1]}
-                for f in selected]
+    problems = []
+    for f in selected:
+        code = f.get("code")
+        if code in SUGGESTIONS:
+            hook, fix = SUGGESTIONS[code]
+        else:
+            hook = "An audit finding needs manual review"
+            fix = "Review and address this finding"
+        problems.append({"code": code, "severity": f.get("severity"), "hook": hook, "fix": fix})
     score = min(100, max(0, int(audit["score"])))
     primary = problems[0] if problems else None
     if primary:
@@ -68,8 +74,10 @@ def _frame(story: dict, beat: int) -> str:
     heading = ["WAIT. LOOK AT THIS.", "THE SEO X-RAY", "THE GLOW-UP PLAN"][beat]
     subheading = [story["hook"], f'{story["score"]}/100', story["reveal"]][beat]
     footer = ["REAL PAGE AUDIT", "NOT A GOOGLE RANKING", "SAVE THIS CHECKLIST"][beat]
+    _fix_count = len(story.get("fixes", []))
+    _fix_word = "fix" if _fix_count == 1 else "fixes"
     middle = (
-        '<text x="92" y="990" fill="#aff6d4" font-size="36">One real audit. Three actionable fixes.</text>' if beat == 0 else
+        f'<text x="92" y="990" fill="#aff6d4" font-size="36">One real audit. {_fix_count} actionable {_fix_word}.</text>' if beat == 0 else
         '<text x="540" y="1110" text-anchor="middle" font-size="45" fill="#c6f8dc">HEURISTIC AUDIT SCORE</text>' if beat == 1 else
         _lines([f"{i+1:02d}  {fix}" for i, fix in enumerate(story["fixes"])], 92, 900, 158, 39)
     )

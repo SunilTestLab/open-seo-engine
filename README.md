@@ -8,6 +8,10 @@ Open SEO Engine is an MIT-licensed Python project for developers and technical S
 
 [Public roadmap](ROADMAP.md) · [Community conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md)
 
+## Browser playground
+
+A static, local-only preview of selected HTML checks is available in [docs/](docs/). Run `python -m http.server 8000 --directory docs --bind 127.0.0.1` and open `http://127.0.0.1:8000`. See [demo deployment instructions](docs/DEPLOYMENT.md) for GitHub Pages setup. This preview is a subset of checks, not the Python engine or a live site crawler.
+
 ## Capabilities (v0.5)
 
 - Inspect page titles and descriptions, H1 headings, canonical URLs and index directives.

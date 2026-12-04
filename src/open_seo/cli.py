@@ -1,5 +1,6 @@
 """Command line interface."""
 import argparse
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
 import json
 import os
 import re
@@ -14,8 +15,19 @@ from .crawl import http_fetch
 from .brand_crisis import KEY_NAMES, run_brand_crisis
 
 
+
+def _installed_version() -> str:
+    for name in ("open-seo-engine", "open_seo", "open-seo"):
+        try:
+            return _pkg_version(name)
+        except PackageNotFoundError:
+            continue
+    return "0.5.0"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Audit a public HTTPS URL or local HTML file")
+    parser.add_argument("--version", action="version", version=_installed_version())
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--url", help="Public HTTPS URL")
     source.add_argument("--file", type=Path, help="Local HTML document")

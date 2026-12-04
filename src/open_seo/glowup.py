@@ -68,8 +68,10 @@ def _frame(story: dict, beat: int) -> str:
     heading = ["WAIT. LOOK AT THIS.", "THE SEO X-RAY", "THE GLOW-UP PLAN"][beat]
     subheading = [story["hook"], f'{story["score"]}/100', story["reveal"]][beat]
     footer = ["REAL PAGE AUDIT", "NOT A GOOGLE RANKING", "SAVE THIS CHECKLIST"][beat]
+    _fix_count = len(story.get("fixes", []))
+    _fix_word = "fix" if _fix_count == 1 else "fixes"
     middle = (
-        '<text x="92" y="990" fill="#aff6d4" font-size="36">One real audit. Three actionable fixes.</text>' if beat == 0 else
+        f'<text x="92" y="990" fill="#aff6d4" font-size="36">One real audit. {_fix_count} actionable {_fix_word}.</text>' if beat == 0 else
         '<text x="540" y="1110" text-anchor="middle" font-size="45" fill="#c6f8dc">HEURISTIC AUDIT SCORE</text>' if beat == 1 else
         _lines([f"{i+1:02d}  {fix}" for i, fix in enumerate(story["fixes"])], 92, 900, 158, 39)
     )

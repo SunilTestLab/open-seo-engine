@@ -112,6 +112,9 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     elif not 70 <= len(description) <= 160: issue("description_length", "notice", "Description is outside the suggested 70–160 characters")
     if not h1s: issue("missing_h1", "warning", "Page has no H1")
     elif len(h1s) > 1: issue("multiple_h1", "notice", "Page has multiple H1 headings")
+    levels = [int(h["level"][1:]) for h in p.headings if h["level"].startswith("h") and h["level"][1:].isdigit()]
+    if any(b - a > 1 for a, b in zip(levels, levels[1:])):
+        issue("heading_hierarchy", "notice", "Heading levels are skipped")
     if not p.html_lang: issue("missing_lang", "warning", "HTML lang attribute is missing")
     if not canonical: issue("missing_canonical", "warning", "Canonical URL is missing")
     if missing_alt: issue("missing_alt", "warning", f"{len(missing_alt)} images have no alt attribute")

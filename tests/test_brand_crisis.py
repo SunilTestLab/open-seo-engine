@@ -1,4 +1,4 @@
-import json
+﻿import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,7 +20,7 @@ class CrisisTests(unittest.TestCase):
         def fake(provider, model, prompt):
             self.assertIn('no browsing', prompt)
             return json.dumps(outputs[model])
-        report = run_brand_crisis(HTML, "https://acme.example/", [("openai", "m1"), ("gemini", "m2")], invoke=fake)
+        report = run_brand_crisis(HTML, "[https://acme.example/](https://acme.example/)", [("openai", "m1"), ("gemini", "m2")], invoke=fake)
         self.assertEqual(report["completed_models"], 2)
         self.assertIn("location", report["comparison"]["disagreement_fields"])
         location = next(c for c in report["comparison"]["fields"] if c["field"] == "location")
@@ -29,14 +29,14 @@ class CrisisTests(unittest.TestCase):
         self.assertIn("unsupported does not mean false", report["disclaimer"])
 
     def test_evidence_reports_sources(self):
-        ledger = official_evidence(HTML, "https://acme.example/")
+        ledger = official_evidence(HTML, "[https://acme.example/](https://acme.example/)")
         self.assertEqual(ledger["values"]["location"][0]["value"], "Hyderabad")
         self.assertTrue(ledger["values"]["contact"][0]["source"])
 
     def test_malformed_response_is_not_faked(self):
         def invoke(provider, model, prompt):
             return "not json" if provider == "gemini" else '{}'
-        report = run_brand_crisis(HTML, "https://acme.example/", [("openai", "m1"), ("gemini", "m2")], invoke=invoke)
+        report = run_brand_crisis(HTML, "[https://acme.example/](https://acme.example/)", [("openai", "m1"), ("gemini", "m2")], invoke=invoke)
         self.assertIsNone(report["comparison"])
         self.assertEqual(report["completed_models"], 1)
         self.assertEqual(len(report["errors"]), 1)
@@ -69,6 +69,20 @@ class CrisisTests(unittest.TestCase):
     def test_reject_non_scalar_claim(self):
         with self.assertRaises(ValueError):
             parse_model_claims('{"name": ["Acme"]}')
+
+    def test_punctuation_only_claim_is_not_treated_as_supported(self):
+        evidence = official_evidence(HTML, "[https://acme.example/](https://acme.example/)")
+        responses = [
+            {"provider": "openai", "model": "m1", "claims": {"name": "!!!", "offering": "...", "location": None, "pricing": None, "contact": None}},
+            {"provider": "gemini", "model": "m2", "claims": {"name": "Acme Foods", "offering": "Healthy meal subscriptions", "location": None, "pricing": None, "contact": None}},
+        ]
+        result = compare_claims(evidence, responses)
+        name_checks = next(f for f in result["fields"] if f["field"] == "name")["checks"]
+        offering_checks = next(f for f in result["fields"] if f["field"] == "offering")["checks"]
+        self.assertEqual(name_checks[0]["verdict"], "not_verified_on_sampled_page")
+        self.assertEqual(name_checks[1]["verdict"], "supported_by_metadata")
+        self.assertEqual(offering_checks[0]["verdict"], "not_verified_on_sampled_page")
+        self.assertEqual(offering_checks[1]["verdict"], "supported_by_metadata")
 
 
 if __name__ == "__main__":

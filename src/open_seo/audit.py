@@ -80,7 +80,10 @@ def audit_html(html: str, url: str = "https://example.org/") -> dict:
     description = meta("description")
     robots = meta("robots").lower()
     robot_tokens = [t.strip() for t in robots.replace(",", " ").split() if t.strip()]
-    _canonical_raw = next((x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()), "")
+    _canonical_links = [x.get("href", "") for x in p.links if "canonical" in x.get("rel", "").lower().split()]
+    if len(_canonical_links) > 1:
+        issue("duplicate_canonical", "warning", "Multiple canonical elements found")
+    _canonical_raw = _canonical_links[0] if _canonical_links else ""
     canonical = urllib.parse.urljoin(url, _canonical_raw) if _canonical_raw else ""
     h1s = [h for h in p.headings if h["level"] == "h1"]
     missing_alt = [i.get("src", "") for i in p.images if "alt" not in i]

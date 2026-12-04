@@ -4,6 +4,7 @@ from __future__ import annotations
 import collections
 import csv
 import json
+import math
 import time
 import urllib.parse
 import urllib.request
@@ -96,8 +97,10 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
     Defaults honor robots.txt, bound page count and sitemap discovery. No
     redirects or cross-origin crawling. Sitemaps don't override robots rules.
     """
-    if not 1 <= max_pages <= 1000 or delay < 0:
-        raise ValueError("max_pages must be 1–1000 and delay nonnegative")
+    if isinstance(max_pages, bool) or not isinstance(max_pages, (int, float)):
+        raise ValueError("max_pages must be a number")
+    if not math.isfinite(max_pages) or int(max_pages) != max_pages or not 1 <= max_pages <= 1000 or delay < 0 or not math.isfinite(delay):
+        raise ValueError("max_pages must be 1–1000 and delay nonnegative and finite")
     if urllib.parse.urlsplit(start_url).scheme != "https":
         raise ValueError("Crawler requires HTTPS")
     start_url = normalize_url(start_url)

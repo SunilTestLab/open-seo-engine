@@ -212,6 +212,16 @@ def crawl_site(start_url: str, *, max_pages: int = 50, delay: float = 0.5,
             "stopped": "page_limit" if queue and len(pages) == max_pages else "complete"}
 
 
+_CSV_DANGEROUS_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value):
+    text = "" if value is None else str(value)
+    if text and text[0] in _CSV_DANGEROUS_PREFIXES:
+        return "'" + text
+    return text
+
+
 def export_report(report: dict, path: str | Path, format: str = "json") -> None:
     path = Path(path)
     if format == "json":
@@ -222,10 +232,10 @@ def export_report(report: dict, path: str | Path, format: str = "json") -> None:
             writer.writeheader()
             for page in report["pages"]:
                 audit = page["audit"]
-                writer.writerow({"url": page["url"], "status": page["status"],
-                                 "score": audit["score"] if audit else "",
-                                 "title": audit["page"]["title"] if audit else "",
-                                 "description": audit["page"]["description"] if audit else "",
-                                 "issues": "; ".join(x["code"] for x in audit["findings"]) if audit else ""})
+                writer.writerow({"url": _csv_safe(page["url"]), "status": _csv_safe(page["status"]),
+                                 "score": _csv_safe(audit["score"] if audit else ""),
+                                 "title": _csv_safe(audit["page"]["title"] if audit else ""),
+                                 "description": _csv_safe(audit["page"]["description"] if audit else ""),
+                                 "issues": _csv_safe("; ".join(x["code"] for x in audit["findings"]) if audit else "")})
     else:
         raise ValueError("format must be json or csv")

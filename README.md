@@ -31,14 +31,29 @@ A static, local-only preview of selected HTML checks is available in [docs/](doc
 Until the first PyPI release, install from a local checkout. Afterwards users
 can install the published version with `python -m pip install open-seo-engine`.
 
+### Offline quickstart
+
+From the repository root, audit the fictional business in [sample.html](sample.html).
+Both commands read only that local file. The base URL is used as report context,
+not fetched.
+
 ```bash
 python -m pip install -e .
 open-seo --file sample.html --base-url https://example.org/ --output report.json
+open-seo --file sample.html --base-url https://example.org/ --answerability --output challenge.json
+```
+
+- `report.json`: the audit reports a score of 100 with no findings and one valid JSON-LD block.
+- `challenge.json`: the evidence check finds 4 of 5 answers (80%). The sample
+  deliberately omits pricing, so `missing` contains `"pricing"`.
+
+More examples:
+
+```bash
+open-seo --file sample.html --base-url https://example.org/ --glowup ./reel-assets
 open-seo --url https://example.org/ --output report.json
 open-seo --crawl https://example.org/ --max-pages 25 --output audit.json
 open-seo --crawl https://example.org/ --max-pages 25 --format csv --output audit.csv
-open-seo --file sample.html --base-url https://example.org/ --glowup ./reel-assets
-open-seo --file sample.html --base-url https://example.org/ --answerability --output challenge.json
 open-seo --url https://example.org/ --answerability --output challenge.json
 open-seo --url https://example.org/ --brand-crisis openai:YOUR_MODEL_ID,gemini:YOUR_MODEL_ID --output crisis.json
 python -m unittest discover -s tests -v

@@ -66,9 +66,38 @@ class CrisisTests(unittest.TestCase):
                 main(["--file", str(page), "--brand-crisis", "broken"])
             self.assertEqual(exc.exception.code, 2)
 
-    def test_reject_non_scalar_claim(self):
-        with self.assertRaises(ValueError):
-            parse_model_claims('{"name": ["Acme"]}')
+    def test_fenced_unicode_claims_trim_whitespace_and_ignore_unknown_fields(self):
+        raw = (
+            ' \n```JSON\n'
+            '{"name": "  Café 東京  ", "offering": "चाय 🍵", '
+            '"location": "\\t  ", "contact": null, "unknown": ["ignored"]}'
+            '\n```\n '
+        )
+        self.assertEqual(parse_model_claims(raw), {
+            "name": "Café 東京",
+            "offering": "चाय 🍵",
+            "location": None,
+            "pricing": None,
+            "contact": None,
+        })
+
+    def test_reject_non_object_response(self):
+        for raw in ("[]", "null", '"Acme"', "42"):
+            with self.subTest(raw=raw):
+                with self.assertRaisesRegex(ValueError, "must be a JSON object"):
+                    parse_model_claims(raw)
+
+    def test_reject_invalid_claim_types(self):
+        for value in (["Acme"], {"name": "Acme"}, 42, True):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "field name must be a string or null"):
+                    parse_model_claims(json.dumps({"name": value}))
+
+    def test_reject_malformed_json(self):
+        for raw in ('{"name": "Acme",}', '```json\n{"name":'):
+            with self.subTest(raw=raw):
+                with self.assertRaises(json.JSONDecodeError):
+                    parse_model_claims(raw)
 
 
 if __name__ == "__main__":

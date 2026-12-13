@@ -65,6 +65,24 @@ from open_seo import run_brand_crisis
 
 `audit_html(html, url)` is a network-free core. `audit_url(url)` is a bounded single-page downloader. `crawl_site()` handles policy-aware same-origin discovery, with an injectable fetcher for testing, and `open-seo` is the CLI. Each report is a JSON-compatible Python dictionary, suitable for Shelfrank, Zapmetrics, SEO dashboards, CI checks, or an API adapter.
 
+### Offline performance benchmark
+
+After installing the project locally with `python -m pip install -e .`, run:
+
+```sh
+python scripts/benchmark_audit.py --cards 100 --repeats 7
+python scripts/benchmark_audit.py --cards 500 --repeats 7
+```
+
+The script generates a synthetic service catalogue in memory and separately
+times `audit_html` and `answerability_challenge`. Fixture generation and one
+warm-up call per operation are excluded. Results include fixture bytes, the
+sample count, median and minimum latency. The example URL supplies context for
+relative links only; the script does not fetch the page or any of its assets.
+
+Compare runs using the same card count, Python version and machine. These
+timings are exploratory measurements, not CI thresholds or real-site claims.
+
 ## Limitations and security
 
 This is a **bounded static HTML crawler**, not a browser renderer, ranking tracker, GSC integration, or enterprise SEO platform. Broken links are reported only for internal URLs actually fetched during the bounded crawl; external link status is not tested. The 0–100 score is a heuristic, not a Google ranking metric. Suggested title and description ranges are editorial guidelines, not search-engine rules. Results reflect HTML source, not necessarily JavaScript-rendered output.

@@ -73,6 +73,14 @@ Glow-Up outputs **storyboard frames and a script**, not an encoded Instagram vid
 
 AI Answerability Challenge examines only content evidence in the page HTML and JSON-LD. It **does not query ChatGPT, Gemini, Google AI Overviews or other models**, and its coverage percentage does not indicate AI visibility or citation likelihood. Presence of metadata or schema does not prove that a buyer question is correctly answered. Review the extracted evidence manually before acting.
 
+The Hindi and Telugu examples in `tests/test_answerability.py` show the
+limits of phrase matching. Titles, email links and rupee amounts with
+local digits provide evidence. The examples also describe a shop and its
+location, but the English phrase rules miss both. A missing result can
+mean the checker did not recognize the wording. For a first extension,
+test specific translated offer phrases alongside negative cases before
+adding them to the matcher.
+
 ### AI Brand Identity Crisis opt-in and privacy
 
 The Crisis feature **does** call live APIs, but only with `--brand-crisis` or an explicit `run_brand_crisis()` call. Set API keys in `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY` as appropriate. Model IDs must be supplied by the operator, because availability and pricing change. The tool makes one call per selected model and can incur provider charges; API calls send the **brand URL**, not the sampled website's HTML. The model is prompted to answer from its existing knowledge without browsing or tools. Results depend on the provider's model and may be outdated or wrong. The official site HTML is compared locally afterwards. **Not verified on sampled page means unknown, not false**; metadata disagreement is only a potential conflict requiring human review. Never treat this as a measurement of how a live search system cites or recommends the brand.

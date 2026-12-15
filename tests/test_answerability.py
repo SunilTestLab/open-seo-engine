@@ -28,6 +28,22 @@ class AnswerabilityTests(unittest.TestCase):
         pricing = next(q for q in report["questions"] if q["id"] == "pricing")
         self.assertEqual(pricing["status"], "not_found")
 
+    def test_multilingual_visible_evidence(self):
+        for name, offer, city, price in (
+            ("सागर", "हम किताबें बेचते हैं", "हम दिल्ली में हैं", "कीमत ₹२५०"),
+            ("సాగర", "మేము పుస్తకాలు అమ్ముతాము", "మా కార్యాలయం హైదరాబాద్‌లో ఉంది", "ధర ₹౨౫౦"),
+        ):
+            with self.subTest(name=name):
+                html = (f"<title>{name}</title><p>{offer}</p><p>{city}</p>"
+                        f"<p>{price}</p><a href='mailto:team@example.org'>Email</a>")
+                report = answerability_challenge(html)
+                answers = {item["id"]: item for item in report["questions"]}
+                self.assertEqual(answers["identity"]["evidence"], name)
+                self.assertEqual(answers["pricing"]["evidence"], price)
+                self.assertEqual(answers["contact"]["evidence"], "mailto:team@example.org")
+                self.assertIsNone(answers["offer"]["evidence"])
+                self.assertIsNone(answers["location"]["evidence"])
+
     def test_cli_offline(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, output = Path(tmp) / "page.html", Path(tmp) / "result.json"
